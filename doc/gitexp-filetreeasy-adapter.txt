@@ -1,39 +1,54 @@
-*gitexp-filetreeasy-adapter.txt*  filetreeasy follows the gitexp version
+*gitexp-filetreeasy-adapter.txt*  filetreeasy shows the gitexp version
 
 ==============================================================================
 CONTENTS                                         *gitexp-filetreeasy-adapter*
 
 Bridge between gitexp.nvim and filetreeasy.nvim. Requires gitexp with the
-|User_GitexpSwitch| event and filetreeasy with `replace_root()`.
+|User_GitexpSwitch|, |User_GitexpOpen| and |User_GitexpClose| events, and
+filetreeasy with `replace_root()`, `on()`, `find_nodes()`, `each_view()` and
+pinned alt roots.
 
-On each gitexp version switch:
-  - filetreeasy roots equal to or below the previous version directory are
-    moved below the new one, with their kind, position, open directories
-    and cursor;
-  - when no root lies below the previous version, the new version directory
-    is added as an alt root, removed again on the next switch;
-  - on return to the original working tree, unmodified worktree buffers not
-    displayed in any window are deleted with |:bdelete|.
+While the gitexp panel is displayed and a commit is checked out, according to
+`mode`:
+  "alt"      The temporary worktree is shown as a pinned alt root next to the
+             original roots. The directories open in the repository are
+             opened in the worktree root, and the open state of the
+             directories below both roots stays synchronized.
+  "replace"  filetreeasy roots equal to or below the repository are moved
+             below the worktree, with their kind, position, open directories
+             and cursor. When no root lies below the repository, the worktree
+             is added as an alt root.
+
+On return to the original working tree and when the panel is closed,
+everything added is removed, and unmodified worktree buffers not displayed in
+any window are deleted with |:bdelete|. Reopening the panel while a commit is
+checked out shows the worktree again.
 
 ==============================================================================
 SETUP                                      *gitexp-filetreeasy-adapter-setup*
 
 >lua
   require("gitexp-filetreeasy-adapter").setup({
-    follow_root          = true,
+    mode                 = "alt",
     keep_state           = true,
+    sync_open            = true,
     fallback_alt_root    = true,
-    close_hidden_on_back = true,
+    close_hidden_buffers = true,
+    back_on_close        = false,
   })
 <
-`follow_root`           Move the filetreeasy roots to the new version.
-`keep_state`            Carry open directories and cursor over.
-`fallback_alt_root`     Add the version directory as alt root when no root
-                        lies below the previous version.
-`close_hidden_on_back`  |:bdelete| hidden unmodified worktree buffers on
-                        return to the original working tree.
+`mode`                  "alt" or "replace".
+`keep_state`            alt: open the same directories in the worktree root.
+                        replace: carry open directories and cursor over.
+`sync_open`             alt: keep the open state of both trees synchronized.
+`fallback_alt_root`     replace: add the worktree as alt root when no root
+                        lies below the repository.
+`close_hidden_buffers`  |:bdelete| hidden unmodified worktree buffers on
+                        return to the original working tree and on panel
+                        close.
+`back_on_close`         Run |:Gitexp| back when the panel closes.
 
-`require("gitexp-filetreeasy-adapter").on_switch(data)` applies the same
-processing to a |User_GitexpSwitch| data table.
+The handlers are exposed as `on_switch(data)`, `on_open(data)` and
+`on_close(data)`.
 
  vim:tw=78:ts=8:ft=help:norl:

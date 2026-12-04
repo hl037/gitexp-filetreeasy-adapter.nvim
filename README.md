@@ -2,25 +2,33 @@
 
 Bridge between [gitexp.nvim](https://github.com/hl037/gitexp.nvim) and
 [filetreeasy.nvim](https://github.com/hl037/filetreeasy.nvim): the file tree
-follows the version selected in gitexp.
+shows the version checked out in gitexp.
 
-On each gitexp version switch (`User GitexpSwitch`):
+While the gitexp panel is displayed and a commit is checked out, according to
+`mode`:
 
-- the filetreeasy roots equal to or below the previous version directory (the
-  original repository or the temporary worktree) are moved below the new one,
-  with their kind, position, open directories and cursor;
-- when no root lies below the previous version (e.g. the main root is a parent
-  of the repository), the new version directory is added as an alt root, and
-  removed again on the next switch;
-- on return to the original working tree, the unmodified buffers of the
-  temporary worktree that are not displayed in any window are deleted
-  (`:bdelete`), so that alt roots created for them are closed by
-  `auto_close_empty_roots`.
+- `"alt"` (default): the temporary worktree is shown as a pinned alt root next
+  to the original roots, so both versions can be compared. The directories
+  open in the repository are opened in the worktree root, and the open state
+  of the directories below both roots stays synchronized: opening or
+  collapsing a directory on one side does the same on the other.
+- `"replace"`: the filetreeasy roots equal to or below the repository are moved
+  below the worktree, with their kind, position, open directories and cursor.
+  When no root lies below the repository (e.g. the main root is a parent of
+  it), the worktree is added as an alt root.
+
+On return to the original working tree and when the gitexp panel is closed,
+everything added is removed: alt root and synchronization, or roots moved back
+to the repository. The unmodified buffers of the worktree that are not
+displayed in any window are deleted (`:bdelete`). Reopening the panel while a
+commit is checked out shows the worktree again.
 
 ## Requirements
 
-- gitexp.nvim with the `User GitexpSwitch` event
-- filetreeasy.nvim with `replace_root()`
+- gitexp.nvim with the `User GitexpSwitch`, `GitexpOpen` and `GitexpClose`
+  events
+- filetreeasy.nvim with `replace_root()`, `on()`, `find_nodes()`,
+  `each_view()` and pinned alt roots
 
 ## Installation
 
@@ -40,14 +48,24 @@ require("gitexp-filetreeasy-adapter").setup()
 
 ```lua
 require("gitexp-filetreeasy-adapter").setup({
-  follow_root          = true,  -- move the filetreeasy roots to the new version
-  keep_state           = true,  -- carry open directories and cursor over
-  fallback_alt_root    = true,  -- add the version directory as alt root when
-                                -- no root lies below the previous version
-  close_hidden_on_back = true,  -- :bdelete hidden unmodified worktree buffers
-                                -- on return to the original working tree
+  mode                 = "alt",  -- "alt" or "replace"
+  keep_state           = true,   -- alt: open the same directories in the
+                                 -- worktree root; replace: carry open
+                                 -- directories and cursor over
+  sync_open            = true,   -- alt: keep the open state of both trees
+                                 -- synchronized
+  fallback_alt_root    = true,   -- replace: add the worktree as alt root when
+                                 -- no root lies below the repository
+  close_hidden_buffers = true,   -- :bdelete hidden unmodified worktree buffers
+                                 -- on return and on panel close
+  back_on_close        = false,  -- :Gitexp back when the panel closes
 })
 ```
 
+Without `back_on_close`, closing the panel while a commit is checked out leaves
+the working directory and the displayed windows in the worktree; files revealed
+from there are added to the tree as regular alt roots.
+
 Paths are compared as given: a filetreeasy root reached through a symbolic
-link pointing inside the repository is not moved (gitexp uses resolved paths).
+link pointing inside the repository is not matched (gitexp uses resolved
+paths).
